@@ -13,7 +13,7 @@ export function readJSON(settings, key) {
 }
 
 export function writeJSON(settings, key, value) {
-    settings.set_string(key, JSON.stringify(value));
+    return settings.set_string(key, JSON.stringify(value));
 }
 
 export function normalizePreset(preset, fallback = {layout: 'floating', limit: 2}) {

@@ -51,6 +51,7 @@ export class HeaderDoubleClick {
         for (const id of this._timeouts)
             GLib.Source.remove(id);
         this._timeouts.clear();
+        this._restoreRects = new WeakMap();
     }
 
     get _active() {

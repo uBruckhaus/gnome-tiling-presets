@@ -100,7 +100,8 @@ export class GnomeOverrides {
             saved[id] = gnome.get_value(key).print(true);
             if (gnome.get_user_value(key) === null)
                 setUnset(saved, unsetIds(saved).add(id));
-            writeJSON(this._settings, 'saved-gnome-settings', saved);
+            if (!writeJSON(this._settings, 'saved-gnome-settings', saved))
+                return;
         }
         this._written.set(id, value);
         if (!gnome.get_value(key).equal(value))

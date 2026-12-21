@@ -178,12 +178,18 @@ export class AppPresets {
         const here = workspace.list_windows().filter(isAppWindow);
         const idOf = window => restorableApp(this._tracker.get_window_app(window));
 
-        // 1. Windows already on the workspace, best match first.
-        const match = (slot, candidates) =>
-            candidates.find(w => !claimed.has(w) && idOf(w) === slot.saved.app && w.get_title() === slot.saved.title) ??
+        // 1. Windows already on the workspace: exact (app, title) matches first, then same-app fallback.
+        const matchExact = (slot, candidates) =>
+            candidates.find(w => !claimed.has(w) && idOf(w) === slot.saved.app && w.get_title() === slot.saved.title);
+        const matchApp = (slot, candidates) =>
             candidates.find(w => !claimed.has(w) && idOf(w) === slot.saved.app);
         for (const slot of slots) {
-            slot.window = match(slot, here);
+            slot.window = matchExact(slot, here);
+            if (slot.window)
+                claimed.add(slot.window);
+        }
+        for (const slot of slots.filter(s => !s.window)) {
+            slot.window = matchApp(slot, here);
             if (slot.window)
                 claimed.add(slot.window);
         }
@@ -198,7 +204,8 @@ export class AppPresets {
                 continue;
             }
             if (!app.can_open_new_window()) {
-                slot.window = match(slot, app.get_windows().filter(isAppWindow));
+                const candidates = app.get_windows().filter(isAppWindow);
+                slot.window = matchExact(slot, candidates) ?? matchApp(slot, candidates);
                 if (slot.window) {
                     claimed.add(slot.window);
                     continue;
@@ -224,13 +231,17 @@ export class AppPresets {
             }
         }
 
-        const restore = {index, workspace, pending: launches.map(l => l.slot), missing};
+        const restore = {index, workspace, pending: launches.map(l => l.slot), missing, timers: new Set()};
         this._restore = restore;
         this._log(`restore workspace ${number}: ${slots.length - launches.length - missing.length} present, ` +
             `${launches.length} to launch, ${conflicts.length} conflicting (${action})`);
         for (const slot of slots.filter(s => s.window))
             this._adopt(slot, slot.window);
 
+        if (!launches.length) {
+            this._finish();
+            return;
+        }
         launches.forEach(({app}, i) => this._later(i * LAUNCH_SPACING, () => {
             if (this._restore !== restore)
                 return;
@@ -239,13 +250,11 @@ export class AppPresets {
             } catch (e) {
                 this._log(`launching ${app.get_id()} failed: ${e.message}`);
             }
-        }));
+        }, restore.timers));
         this._later(launches.length * LAUNCH_SPACING + RESTORE_TIMEOUT * 1000, () => {
             if (this._restore === restore)
                 this._finish();
-        });
-        if (!launches.length)
-            this._finish();
+        }, restore.timers);
     }
 
     restoreAll(onlyAutostart = false) {
@@ -371,6 +380,11 @@ export class AppPresets {
         if (!restore)
             return;
         this._restore = null;
+        for (const id of restore.timers) {
+            this._timeouts.delete(id);
+            GLib.Source.remove(id);
+        }
+        restore.timers.clear();
         const missing = [...restore.missing, ...restore.pending.map(s => s.saved.app.replace(/\.desktop$/, ''))];
         if (missing.length) {
             Main.notify(_('Tiling Presets'),
@@ -386,12 +400,14 @@ export class AppPresets {
             this.restore(index);
     }
 
-    _later(delay, callback) {
+    _later(delay, callback, group = null) {
         const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () => {
             this._timeouts.delete(id);
+            group?.delete(id);
             callback();
             return GLib.SOURCE_REMOVE;
         });
         this._timeouts.add(id);
+        group?.add(id);
     }
 }

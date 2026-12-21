@@ -8,7 +8,6 @@
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import Meta from 'gi://Meta';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
@@ -117,7 +116,7 @@ export class WorkspacePins {
     _pin() {
         const manager = global.workspace_manager;
         const pinned = new Set();
-        if (Meta.prefs_get_dynamic_workspaces()) {
+        if (this._mutter.get_boolean('dynamic-workspaces')) {
             const minimum = this._settings.get_boolean('show-workspace-numbers')
                 ? this._settings.get_int('workspace-numbers-minimum') : 1;
             // The numbers always shown exist, so Super + 5 and a click on 5 land there.

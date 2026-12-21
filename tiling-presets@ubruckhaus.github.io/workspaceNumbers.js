@@ -100,7 +100,7 @@ class TilingPresetsWorkspaceNumbers extends PanelMenu.Button {
         let count = Math.max(this._settings.get_int('workspace-numbers-minimum'), lastUsed + 1, active + 1);
         // With a fixed number of workspaces only those exist; creating one would raise
         // GNOME's workspace count for good.
-        if (!Meta.prefs_get_dynamic_workspaces())
+        if (!this._mutter.get_boolean('dynamic-workspaces'))
             count = Math.min(count, manager.n_workspaces);
 
         this._box.destroy_all_children();
@@ -131,7 +131,7 @@ class TilingPresetsWorkspaceNumbers extends PanelMenu.Button {
     _activate(index) {
         const manager = global.workspace_manager;
         const time = global.get_current_time();
-        if (index >= manager.n_workspaces && !Meta.prefs_get_dynamic_workspaces())
+        if (index >= manager.n_workspaces && !this._mutter.get_boolean('dynamic-workspaces'))
             return;
         while (manager.n_workspaces <= index)
             manager.append_new_workspace(false, time);
